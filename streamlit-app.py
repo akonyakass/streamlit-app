@@ -149,6 +149,23 @@ if model == "Member":
             else:
                 st.error(f"{s}: {r}")
 
+    with st.expander("Delete member"):
+        mid = st.number_input(
+            "Member user id to delete", min_value=1, value=11, key="delete_member_id"
+        )
+        if st.button("Delete member"):
+            s, r = api_delete(BASE_URL, f"/members/{mid}")
+            if s == 204:
+                st.success("✅ Member deleted successfully!")
+            elif s == 200:
+                st.success("✅ Member deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
+            else:
+                st.error(f"{s}: {r}")
+
 elif model == "Caregiver":
     color_card(
         "Caregivers", "#D5F5E3", "List caregivers or create a caregiver profile."
@@ -223,6 +240,26 @@ elif model == "Caregiver":
             if s == 200:
                 st.success("Caregiver updated")
                 st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Delete caregiver"):
+        cuid = st.number_input(
+            "Caregiver user id to delete",
+            min_value=1,
+            value=1,
+            key="delete_caregiver_id",
+        )
+        if st.button("Delete caregiver"):
+            s, r = api_delete(BASE_URL, f"/caregivers/{cuid}")
+            if s == 204:
+                st.success("✅ Caregiver deleted successfully!")
+            elif s == 200:
+                st.success("✅ Caregiver deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
             else:
                 st.error(f"{s}: {r}")
 
@@ -687,6 +724,22 @@ elif model == "User":
             else:
                 st.error(f"{s}: {r}")
 
+    with st.expander("Delete user"):
+        uid = st.number_input(
+            "User ID to delete", min_value=1, value=1, key="delete_user_id"
+        )
+        if st.button("Delete user"):
+            s, r = api_delete(BASE_URL, f"/users/{uid}")
+            if s == 204:
+                st.success("✅ User deleted successfully!")
+            elif s == 200:
+                st.success("✅ User deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
+            else:
+                st.error(f"{s}: {r}")
+
 # close the centered card container
 st.markdown("</div>", unsafe_allow_html=True)
-
