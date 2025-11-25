@@ -99,7 +99,7 @@ if model == "Member":
     color_card(
         "See Members",
         "#D6EAF8",
-        "Load a table of members and their users (member_user_id, name).",
+        "Load a table of members and their users (member_user_id, house_rules, dependent_description).",
     )
     if st.button("Show members"):
         status, resp = api_get(BASE_URL, "/members/")
@@ -109,9 +109,11 @@ if model == "Member":
             st.error(f"{status}: {resp}")
 
     with st.expander("Create member"):
-        mid = st.number_input("Member user id", min_value=1, value=11)
-        house_rules = st.text_area("House rules")
-        dep = st.text_area("Dependent description")
+        mid = st.number_input(
+            "Member user id", min_value=1, value=11, key="create_member_id"
+        )
+        house_rules = st.text_area("House rules", key="create_house_rules")
+        dep = st.text_area("Dependent description", key="create_dep_desc")
         if st.button("Create member"):
             payload = {
                 "member_user_id": int(mid),
@@ -128,6 +130,25 @@ if model == "Member":
             else:
                 st.error(f"{s}: {r}")
 
+    with st.expander("Update member"):
+        mid = st.number_input(
+            "Member user id to update", min_value=1, value=11, key="update_member_id"
+        )
+        house_rules = st.text_area("House rules (optional)", key="update_house_rules")
+        dep = st.text_area("Dependent description (optional)", key="update_dep_desc")
+        if st.button("Update member"):
+            payload = {}
+            if house_rules:
+                payload["house_rules"] = house_rules
+            if dep:
+                payload["dependent_description"] = dep
+            s, r = api_put(BASE_URL, f"/members/{mid}", payload)
+            if s == 200:
+                st.success("Member updated")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
 elif model == "Caregiver":
     color_card(
         "Caregivers", "#D5F5E3", "List caregivers or create a caregiver profile."
@@ -139,18 +160,68 @@ elif model == "Caregiver":
         else:
             st.error(f"{s}: {r}")
     with st.expander("Create caregiver"):
-        cuid = st.number_input("Caregiver user id", min_value=1, value=1)
-        ctype = st.text_input("Caregiving type (e.g. Babysitter)")
-        rate = st.number_input("Hourly rate", value=0.0, format="%f")
+        cuid = st.number_input(
+            "Caregiver user id", min_value=1, value=1, key="create_cuid"
+        )
+        photo = st.text_input("Photo URL (optional)", key="create_photo")
+        gender = st.selectbox(
+            "Gender", ["Male", "Female", "None"], index=2, key="create_gender"
+        )
+        ctype = st.selectbox(
+            "Caregiving type",
+            ["Babysitter", "ElderlyCare", "Playmate", "None"],
+            index=3,
+            key="create_ctype",
+        )
+        rate = st.number_input("Hourly rate", value=0.0, format="%f", key="create_rate")
         if st.button("Create caregiver"):
             payload = {
                 "caregiver_user_id": int(cuid),
-                "caregiving_type": ctype or None,
-                "hourly_rate": float(rate),
+                "photo": photo or None,
+                "gender": None if gender == "None" else gender,
+                "caregiving_type": None if ctype == "None" else ctype,
+                "hourly_rate": float(rate) if rate else None,
             }
             s, r = api_post(BASE_URL, "/caregivers/", payload)
             if s in (200, 201):
                 st.success("Created")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Update caregiver"):
+        cuid = st.number_input(
+            "Caregiver user id to update", min_value=1, value=1, key="update_cuid"
+        )
+        photo = st.text_input("Photo URL (optional)", key="update_photo")
+        gender = st.selectbox(
+            "Gender (optional)",
+            ["None", "Male", "Female"],
+            index=0,
+            key="update_gender",
+        )
+        ctype = st.selectbox(
+            "Caregiving type (optional)",
+            ["None", "Babysitter", "ElderlyCare", "Playmate"],
+            index=0,
+            key="update_ctype",
+        )
+        rate = st.number_input(
+            "Hourly rate (optional)", value=0.0, format="%f", key="update_rate"
+        )
+        if st.button("Update caregiver"):
+            payload = {}
+            if photo:
+                payload["photo"] = photo
+            if gender != "None":
+                payload["gender"] = gender
+            if ctype != "None":
+                payload["caregiving_type"] = ctype
+            if rate:
+                payload["hourly_rate"] = float(rate)
+            s, r = api_put(BASE_URL, f"/caregivers/{cuid}", payload)
+            if s == 200:
+                st.success("Caregiver updated")
                 st.json(r.json())
             else:
                 st.error(f"{s}: {r}")
@@ -166,14 +237,25 @@ elif model == "Job":
         else:
             st.error(f"{s}: {r}")
     with st.expander("Create job"):
-        mid = st.number_input("Member user id", min_value=1, value=11)
-        rctype = st.text_input("Required caregiving type")
-        other = st.text_area("Other requirements")
+        mid = st.number_input(
+            "Member user id", min_value=1, value=11, key="create_job_mid"
+        )
+        rctype = st.selectbox(
+            "Required caregiving type",
+            ["Babysitter", "ElderlyCare", "Playmate", "None"],
+            index=3,
+            key="create_job_rctype",
+        )
+        other = st.text_area("Other requirements", key="create_job_other")
+        date_posted = st.date_input(
+            "Date posted", value=date.today(), key="create_job_date"
+        )
         if st.button("Create job"):
             payload = {
                 "member_user_id": int(mid),
-                "required_caregiving_type": rctype or None,
+                "required_caregiving_type": None if rctype == "None" else rctype,
                 "other_requirements": other or None,
+                "date_posted": date_posted.isoformat(),
             }
             s, r = api_post(BASE_URL, "/jobs/", payload)
             if s in (200, 201):
@@ -182,9 +264,68 @@ elif model == "Job":
             else:
                 st.error(f"{s}: {r}")
 
+    with st.expander("Update job"):
+        jid = st.number_input(
+            "Job id to update", min_value=1, value=1, key="update_job_id"
+        )
+        mid = st.number_input(
+            "Member user id (optional)", min_value=1, value=11, key="update_job_mid"
+        )
+        rctype = st.selectbox(
+            "Required caregiving type (optional)",
+            ["None", "Babysitter", "ElderlyCare", "Playmate"],
+            index=0,
+            key="update_job_rctype",
+        )
+        other = st.text_area("Other requirements (optional)", key="update_job_other")
+        date_posted = st.date_input(
+            "Date posted (optional)", value=date.today(), key="update_job_date"
+        )
+        if st.button("Update job"):
+            payload = {}
+            if mid:
+                payload["member_user_id"] = int(mid)
+            if rctype != "None":
+                payload["required_caregiving_type"] = rctype
+            if other:
+                payload["other_requirements"] = other
+            if date_posted:
+                payload["date_posted"] = date_posted.isoformat()
+            s, r = api_put(BASE_URL, f"/jobs/{jid}", payload)
+            if s == 200:
+                st.success("Job updated")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Delete job"):
+        jid = st.number_input(
+            "Job id to delete", min_value=1, value=1, key="delete_job_id"
+        )
+        if st.button("Delete job"):
+            s, r = api_delete(BASE_URL, f"/jobs/{jid}")
+            if s == 204:
+                st.success("✅ Job deleted successfully!")
+            elif s == 200:
+                st.success("✅ Job deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
+            else:
+                st.error(f"{s}: {r}")
+
 elif model == "Job Application":
-    # a larger, centered form like the screenshot
-    st.markdown("### Create a New Job Application")
+    st.markdown("### Job Application Management")
+
+    # Show all applications
+    if st.button("Show job applications"):
+        s, r = api_get(BASE_URL, "/job-applications/")
+        if s == 200:
+            st.dataframe(r.json())
+        else:
+            st.error(f"{s}: {r}")
+
     # get options for caregiver and job
     c_status, c_resp = api_get(BASE_URL, "/caregivers/")
     caregivers = []
@@ -201,24 +342,78 @@ elif model == "Job Application":
         except Exception:
             jobs = []
 
-    with st.form("create_job_application"):
+    with st.expander("Create job application"):
         st.markdown(
             "<div style='background:#071024; padding:16px; border-radius:8px;'>",
             unsafe_allow_html=True,
         )
-        caregiver = st.selectbox("Caregiver ID", options=caregivers or [1, 2, 3, 4, 5])
-        job = st.selectbox("Job ID", options=jobs or [1, 2, 3, 4, 5])
-        message = st.text_area("Message (optional)")
-        submitted = st.form_submit_button("Create Application")
+        caregiver = st.selectbox(
+            "Caregiver ID",
+            options=caregivers or [1, 2, 3, 4, 5],
+            key="create_ja_caregiver",
+        )
+        job = st.selectbox(
+            "Job ID", options=jobs or [1, 2, 3, 4, 5], key="create_ja_job"
+        )
+        date_applied = st.date_input(
+            "Date Applied", value=date.today(), key="create_ja_date"
+        )
+        submitted = st.button("Create Application")
         st.markdown("</div>", unsafe_allow_html=True)
 
-    if submitted:
-        payload = {"caregiver_user_id": int(caregiver), "job_id": int(job)}
-        s, r = api_post(BASE_URL, "/job-applications/", payload)
-        if s in (200, 201):
-            st.success("Application created")
-        else:
-            st.error(f"{s}: {r}")
+        if submitted:
+            payload = {
+                "caregiver_user_id": int(caregiver),
+                "job_id": int(job),
+                "date_applied": date_applied.isoformat(),
+            }
+            s, r = api_post(BASE_URL, "/job-applications/", payload)
+            if s in (200, 201):
+                st.success("Application created")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Update job application"):
+        caregiver = st.selectbox(
+            "Caregiver ID",
+            options=caregivers or [1, 2, 3, 4, 5],
+            key="update_ja_caregiver",
+        )
+        job = st.selectbox(
+            "Job ID", options=jobs or [1, 2, 3, 4, 5], key="update_ja_job"
+        )
+        date_applied = st.date_input(
+            "Date Applied (optional)", value=date.today(), key="update_ja_date"
+        )
+        if st.button("Update Application"):
+            payload = {}
+            if date_applied:
+                payload["date_applied"] = date_applied.isoformat()
+            s, r = api_put(BASE_URL, f"/job-applications/{caregiver}/{job}", payload)
+            if s == 200:
+                st.success("Application updated")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Delete job application"):
+        caregiver_del = st.number_input(
+            "Caregiver user ID", min_value=1, value=1, key="delete_ja_caregiver"
+        )
+        job_del = st.number_input("Job ID", min_value=1, value=1, key="delete_ja_job")
+        if st.button("Delete Application"):
+            s, r = api_delete(BASE_URL, f"/job-applications/{caregiver_del}/{job_del}")
+            if s == 204:
+                st.success("✅ Application deleted successfully!")
+            elif s == 200:
+                st.success("✅ Application deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
+            else:
+                st.error(f"{s}: {r}")
 
 elif model == "Appointment":
     color_card(
@@ -230,26 +425,122 @@ elif model == "Appointment":
             st.dataframe(r.json())
         else:
             st.error(f"{s}: {r}")
+
+    with st.expander("Read appointment by ID"):
+        aid = st.number_input(
+            "Appointment ID", min_value=1, value=1, key="read_appt_id"
+        )
+        if st.button("Read appointment"):
+            s, r = api_get(BASE_URL, f"/appointments/{aid}")
+            if s == 200:
+                st.success("Appointment found")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
     with st.expander("Create appointment"):
-        cuid = st.number_input("Caregiver user id", min_value=1, value=1)
-        mid = st.number_input("Member user id", min_value=1, value=11)
-        adate = st.date_input("Date", value=date.today())
-        atime = st.text_input("Time (HH:MM)")
-        hours = st.number_input("Work hours", value=1.0, format="%f")
-        status_val = st.selectbox("Status", ["Confirmed", "Pending", "Cancelled"])
-        if st.button("Create appointment"):
+        cuid = st.number_input(
+            "Caregiver user id", min_value=0, value=0, key="create_appt_cuid"
+        )
+        mid = st.number_input(
+            "Member user id", min_value=0, value=0, key="create_appt_mid"
+        )
+        adate = st.date_input(
+            "Appointment Date", value=date.today(), key="create_appt_date"
+        )
+        atime = st.text_input(
+            "Appointment Time (HH:MM)",
+            value="",
+            key="create_appt_time",
+        )
+        hours = st.number_input(
+            "Work hours", value=0.0, format="%f", key="create_appt_hours"
+        )
+        st.write("Status:")
+        col1, col2, col3 = st.columns(3)
+        status_val = None
+        if col1.button("Confirm", key="create_appt_status_confirm"):
+            status_val = "confirm"
+        if col2.button("Pending", key="create_appt_status_pending"):
+            status_val = "pending"
+        if col3.button("Cancel", key="create_appt_status_cancel"):
+            status_val = "cancel"
+        if status_val:
             payload = {
                 "caregiver_user_id": int(cuid),
                 "member_user_id": int(mid),
-                "appointment_date": adate.isoformat(),
+                "appointment_date": adate.isoformat() if adate else None,
                 "appointment_time": atime or None,
-                "work_hours": float(hours),
+                "work_hours": float(hours) if hours else None,
                 "status": status_val,
             }
             s, r = api_post(BASE_URL, "/appointments/", payload)
             if s in (200, 201):
-                st.success("Appointment created")
+                st.success(f"Appointment created with status '{status_val}'")
                 st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Update appointment"):
+        aid = st.number_input(
+            "Appointment ID to update", min_value=1, value=1, key="update_appt_id"
+        )
+        cuid = st.number_input(
+            "Caregiver user id", min_value=0, value=0, key="update_appt_cuid"
+        )
+        mid = st.number_input(
+            "Member user id", min_value=0, value=0, key="update_appt_mid"
+        )
+        adate = st.date_input(
+            "Appointment Date", value=date.today(), key="update_appt_date"
+        )
+        atime = st.text_input(
+            "Appointment Time (HH:MM, optional)",
+            value="",
+            key="update_appt_time",
+        )
+        hours = st.number_input(
+            "Work hours", value=0.0, format="%f", key="update_appt_hours"
+        )
+        st.write("Status:")
+        col1, col2, col3 = st.columns(3)
+        status_val = None
+        if col1.button("Confirm", key="update_appt_status_confirm"):
+            status_val = "confirm"
+        if col2.button("Pending", key="update_appt_status_pending"):
+            status_val = "pending"
+        if col3.button("Cancel", key="update_appt_status_cancel"):
+            status_val = "cancel"
+        if status_val:
+            payload = {
+                "caregiver_user_id": int(cuid),
+                "member_user_id": int(mid),
+                "appointment_date": adate.isoformat() if adate else None,
+                "appointment_time": atime or None,
+                "work_hours": float(hours) if hours else None,
+                "status": status_val,
+            }
+            s, r = api_put(BASE_URL, f"/appointments/{aid}", payload)
+            if s == 200:
+                st.success(f"Appointment updated with status '{status_val}'")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Delete appointment"):
+        aid = st.number_input(
+            "Appointment ID to delete", min_value=1, value=1, key="delete_appt_id"
+        )
+        if st.button("Delete appointment"):
+            s, r = api_delete(BASE_URL, f"/appointments/{aid}")
+            if s == 204:
+                st.success("✅ Appointment deleted successfully!")
+            elif s == 200:
+                st.success("✅ Appointment deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
             else:
                 st.error(f"{s}: {r}")
 
@@ -261,11 +552,14 @@ elif model == "Address":
             st.dataframe(r.json())
         else:
             st.error(f"{s}: {r}")
+
     with st.expander("Create address"):
-        mid = st.number_input("Member user id", min_value=1, value=11)
-        street = st.text_input("Street")
-        house = st.text_input("House number")
-        town = st.text_input("Town")
+        mid = st.number_input(
+            "Member user id", min_value=1, value=11, key="create_addr_mid"
+        )
+        street = st.text_input("Street", key="create_addr_street")
+        house = st.text_input("House number", key="create_addr_house")
+        town = st.text_input("Town", key="create_addr_town")
         if st.button("Create address"):
             payload = {
                 "member_user_id": int(mid),
@@ -280,6 +574,42 @@ elif model == "Address":
             else:
                 st.error(f"{s}: {r}")
 
+    with st.expander("Update address"):
+        mid = st.number_input(
+            "Member user id to update", min_value=1, value=11, key="update_addr_mid"
+        )
+        street = st.text_input("Street (optional)", key="update_addr_street")
+        house = st.text_input("House number (optional)", key="update_addr_house")
+        town = st.text_input("Town (optional)", key="update_addr_town")
+        if st.button("Update address"):
+            payload = {}
+            # Include street, house_number, town - can be empty string or None
+            payload["street"] = street if street else None
+            payload["house_number"] = house if house else None
+            payload["town"] = town if town else None
+            s, r = api_put(BASE_URL, f"/addresses/{mid}", payload)
+            if s == 200:
+                st.success("✅ Address updated successfully!")
+                st.json(r.json())
+            else:
+                st.error(f"{s}: {r}")
+
+    with st.expander("Delete address"):
+        mid = st.number_input(
+            "Member user id to delete", min_value=1, value=11, key="delete_addr_mid"
+        )
+        if st.button("Delete address"):
+            s, r = api_delete(BASE_URL, f"/addresses/{mid}")
+            if s == 204:
+                st.success("✅ Address deleted successfully!")
+            elif s == 200:
+                st.success("✅ Address deleted successfully!")
+                try:
+                    st.json(r.json())
+                except Exception:
+                    pass
+            else:
+                st.error(f"{s}: {r}")
 elif model == "User":
     color_card(
         "Users",
@@ -292,28 +622,71 @@ elif model == "User":
             st.dataframe(r.json())
         else:
             st.error(f"{s}: {r}")
+
     with st.expander("Create user"):
-        email = st.text_input("Email")
-        given = st.text_input("First name")
-        sur = st.text_input("Last name")
-        city = st.text_input("City")
-        phone = st.text_input("Phone")
-        pwd = st.text_input("Password", type="password")
+        email = st.text_input("Email", key="create_user_email")
+        given = st.text_input("Given name", key="create_user_given")
+        sur = st.text_input("Surname", key="create_user_sur")
+        city = st.text_input("City (required)", key="create_user_city")
+        phone = st.text_input("Phone number (required)", key="create_user_phone")
+        profile_desc = st.text_area("Profile description", key="create_user_desc")
+        pwd = st.text_input("Password", type="password", key="create_user_pwd")
         if st.button("Create user"):
-            payload = {
-                "email": email,
-                "given_name": given,
-                "surname": sur,
-                "city": city or None,
-                "phone_number": phone or None,
-                "password": pwd,
-            }
-            s, r = api_post(BASE_URL, "/users/", payload)
-            if s in (200, 201):
-                st.success("User created")
+            # Only send required and optional fields, do NOT send user_id
+            if not (email and given and sur and city and phone and pwd):
+                st.error(
+                    "All required fields must be filled: email, given name, surname, city, phone number, password."
+                )
+            else:
+                payload = {
+                    "email": email,
+                    "given_name": given,
+                    "surname": sur,
+                    "city": city,
+                    "phone_number": phone,
+                    "profile_description": profile_desc or None,
+                    "password": pwd,
+                }
+                s, r = api_post(BASE_URL, "/users/", payload)
+                if s in (200, 201):
+                    st.success("User created")
+                    st.json(r.json())
+                else:
+                    st.error(f"{s}: {r}")
+
+    with st.expander("Update user"):
+        uid = st.number_input(
+            "User ID to update", min_value=1, value=1, key="update_user_id"
+        )
+        email = st.text_input("Email (optional)", key="update_user_email")
+        given = st.text_input("Given name (optional)", key="update_user_given")
+        sur = st.text_input("Surname (optional)", key="update_user_sur")
+        city = st.text_input("City (optional)", key="update_user_city")
+        phone = st.text_input("Phone number (optional)", key="update_user_phone")
+        profile_desc = st.text_area(
+            "Profile description (optional)", key="update_user_desc"
+        )
+        if st.button("Update user"):
+            payload = {}
+            if email:
+                payload["email"] = email
+            if given:
+                payload["given_name"] = given
+            if sur:
+                payload["surname"] = sur
+            if city:
+                payload["city"] = city
+            if phone:
+                payload["phone_number"] = phone
+            if profile_desc:
+                payload["profile_description"] = profile_desc
+            s, r = api_put(BASE_URL, f"/users/{uid}", payload)
+            if s == 200:
+                st.success("User updated")
                 st.json(r.json())
             else:
                 st.error(f"{s}: {r}")
 
 # close the centered card container
 st.markdown("</div>", unsafe_allow_html=True)
+
